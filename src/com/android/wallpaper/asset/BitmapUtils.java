@@ -37,6 +37,27 @@ public class BitmapUtils {
     }
 
     /**
+     * Largest full-bitmap decode target for wallpaper previews, staying well inside DecodeGate's
+     * output ceiling while remaining sharper than phone and tablet screens.
+     */
+    public static final long MAX_PREVIEW_PIXELS = 16L * 1024 * 1024;
+
+    /**
+     * Caps {@code rawDimensions} by powers of 2 until its pixel count fits within
+     * {@link #MAX_PREVIEW_PIXELS}. Returns {@code rawDimensions} unchanged when it already fits.
+     */
+    public static Point capDecodeDimensions(Point rawDimensions) {
+        int width = rawDimensions.x;
+        int height = rawDimensions.y;
+        while (width > 1 && height > 1 && (long) width * height > MAX_PREVIEW_PIXELS) {
+            width = Math.max(1, width / 2);
+            height = Math.max(1, height / 2);
+        }
+        return (width == rawDimensions.x && height == rawDimensions.y)
+                ? rawDimensions : new Point(width, height);
+    }
+
+    /**
      * Calculates the highest subsampling factor to scale the source image to the target view without
      * losing visible quality. Final result is based on powers of 2 because it should be set as
      * BitmapOptions#inSampleSize.

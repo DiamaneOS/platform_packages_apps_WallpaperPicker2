@@ -22,6 +22,7 @@ import android.graphics.Point
 import android.graphics.Rect
 import androidx.annotation.VisibleForTesting
 import com.android.wallpaper.asset.Asset
+import com.android.wallpaper.asset.BitmapUtils
 import com.android.wallpaper.module.WallpaperPreferences
 import com.android.wallpaper.picker.customization.shared.model.WallpaperColorsModel
 import com.android.wallpaper.picker.data.WallpaperModel.StaticWallpaperModel
@@ -113,7 +114,17 @@ constructor(
         interactor.wallpaperModel
             .map { (it as? StaticWallpaperModel)?.staticWallpaperData?.asset }
             .map { asset ->
-                asset?.decodeRawDimensions()?.let { Triple(it, asset.decodeBitmap(it), asset) }
+                asset?.decodeRawDimensions()?.let { rawDims ->
+                    val decodeDims = BitmapUtils.capDecodeDimensions(rawDims)
+                    val bitmap = asset.decodeBitmap(decodeDims)
+                    val previewDims =
+                        if (bitmap != null && decodeDims != rawDims) {
+                            Point(bitmap.width, bitmap.height)
+                        } else {
+                            rawDims
+                        }
+                    Triple(previewDims, bitmap, asset)
+                }
             }
             .flowOn(bgDispatcher)
             // We only want to decode bitmap every time when wallpaper model is updated, instead of

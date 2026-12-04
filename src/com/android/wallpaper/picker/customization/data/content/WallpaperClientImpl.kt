@@ -679,7 +679,14 @@ constructor(
     private suspend fun Asset.getStreamOrFromBitmap(bitmap: Bitmap): InputStream? =
         suspendCancellableCoroutine { k: CancellableContinuation<InputStream?> ->
             if (this is StreamableAsset) {
-                if (exifOrientation != ExifInterface.ORIENTATION_NORMAL) {
+                val rawDims = calculateRawDimensions()
+                val downsampled =
+                    rawDims != null && BitmapUtils.capDecodeDimensions(rawDims) != rawDims
+                if (downsampled) {
+                    // Use the downsampled bitmap directly so WallpaperManagerService receives crop
+                    // hints matching its dimensions without decoding an oversized raw stream.
+                    k.resumeWith(Result.success(null))
+                } else if (exifOrientation != ExifInterface.ORIENTATION_NORMAL) {
                     k.resumeWith(Result.success(BitmapUtils.bitmapToInputStream(bitmap)))
                 } else {
                     fetchInputStream { k.resumeWith(Result.success(it)) }

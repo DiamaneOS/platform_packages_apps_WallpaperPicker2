@@ -23,6 +23,7 @@ import android.graphics.Point
 import android.stats.style.StyleEnums
 import android.util.Log
 import com.android.wallpaper.asset.Asset
+import com.android.wallpaper.asset.BitmapUtils
 import com.android.wallpaper.config.DirectSetWallpaperUtils
 import com.android.wallpaper.model.Screen
 import com.android.wallpaper.module.logging.UserEventLogger.SetWallpaperEntryPoint
@@ -196,25 +197,32 @@ constructor(
                 }
                 is StaticWallpaperModel -> {
                     val asset = wallpaperModel.staticWallpaperData.asset
-                    val dimensions =
+                    val rawDimensions =
                         runCatching { asset.decodeRawDimensions() }
                             .getOrElse { e ->
                                 Log.e(TAG, "Failed decoding dimensions", e)
                                 null
                             } ?: return false
+                    val decodeDimensions = BitmapUtils.capDecodeDimensions(rawDimensions)
                     val bitmap =
-                        runCatching { asset.decodeBitmap(dimensions) }
+                        runCatching { asset.decodeBitmap(decodeDimensions) }
                             .getOrElse { e ->
                                 Log.e(TAG, "Failed decoding bitmap", e)
                                 null
                             } ?: return false
+                    val wallpaperDimensions =
+                        if (decodeDimensions != rawDimensions) {
+                            Point(bitmap.width, bitmap.height)
+                        } else {
+                            rawDimensions
+                        }
 
                     repository.setStaticWallpaper(
                         setWallpaperEntryPoint = StyleEnums.SET_WALLPAPER_ENTRY_POINT_UNSPECIFIED,
                         destination = WallpaperDestination.BOTH,
                         wallpaperModel = wallpaperModel,
                         bitmap = bitmap,
-                        wallpaperSize = dimensions,
+                        wallpaperSize = wallpaperDimensions,
                         asset = asset,
                         fullPreviewCropModels = null,
                     )
